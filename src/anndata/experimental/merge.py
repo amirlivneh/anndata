@@ -721,8 +721,15 @@ def concat_on_disk(  # noqa: PLR0913
     axis, axis_name = _resolve_axis(axis)
     alt_axis_name: Literal["obs", "var"] = "var" if axis_name == "obs" else "obs"
 
-    with ExitStack() as stack, as_group(out_file, mode="w") as output_group:
+    with ExitStack() as stack:
         groups = [stack.enter_context(as_group(f, mode="r")) for f in in_files]
+        # Check before opening `out_file`, which overwrites it
+        if join == "outer" and len({"X" in g for g in groups}) > 1:
+            msg = (
+                "Outer join is not supported when only some of the objects have an `X`."
+            )
+            raise NotImplementedError(msg)
+        output_group = stack.enter_context(as_group(out_file, mode="w"))
         _concat_on_disk_inner(
             groups=groups,
             output_group=output_group,
@@ -772,19 +779,19 @@ def _concat_on_disk_inner(  # noqa: PLR0913
     # Write metadata
     output_group.attrs.update({"encoding-type": "anndata", "encoding-version": "0.1.0"})
 
-    # Read the backed objects of Xs
-    Xs = [read_as_backed(g["X"]) for g in groups]
+    # Read the backed objects of Xs, which is optional
+    Xs = [read_as_backed(g["X"]) for g in groups if "X" in g]
+
+    axis_idxs = [_df_index(g, axis_name) for g in groups]
 
     # Label column
     label_col = pd.Categorical.from_codes(
-        np.repeat(np.arange(len(groups)), [x.shape[axis] for x in Xs]),
+        np.repeat(np.arange(len(groups)), [len(idx) for idx in axis_idxs]),
         categories=pd.Index(list(keys)),
     )
 
     # Combining indexes
-    index_ser = pd.concat(
-        [pd.Series(_df_index(g, axis_name)) for g in groups], ignore_index=True
-    )
+    index_ser = pd.concat([pd.Series(idx) for idx in axis_idxs], ignore_index=True)
     if index_unique is not None:
         index_ser = index_ser.str.cat(
             list(label_col.map(str, na_action="ignore")), sep=index_unique
@@ -829,17 +836,17 @@ def _concat_on_disk_inner(  # noqa: PLR0913
         groups, output_group, alt_axis_name, merge, reindexers, compat=compat
     )
 
-    # Write X
-
-    _write_concat_arrays(
-        arrays=Xs,
-        output_group=output_group,
-        output_path="X",
-        axis=axis,
-        reindexers=reindexers,
-        fill_value=fill_value,
-        max_loaded_elems=max_loaded_elems,
-    )
+    # Write X, unless it is missing from any of the groups
+    if len(Xs) == len(groups):
+        _write_concat_arrays(
+            arrays=Xs,
+            output_group=output_group,
+            output_path="X",
+            axis=axis,
+            reindexers=reindexers,
+            fill_value=fill_value,
+            max_loaded_elems=max_loaded_elems,
+        )
 
     # Write Layers and {axis_name}m
     mapping_names: list[

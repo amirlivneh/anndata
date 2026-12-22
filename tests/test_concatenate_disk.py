@@ -271,6 +271,50 @@ def test_concatenate_xxxm(xxxm_adatas, tmp_path, file_format, join_type):
     assert_eq_concat_on_disk(xxxm_adatas, tmp_path, file_format, join=join_type)
 
 
+@pytest.mark.parametrize(
+    ("all_none", "join_type"),
+    [(True, "inner"), (True, "outer"), (False, "inner")],
+    ids=["all_none-inner", "all_none-outer", "some_none-inner"],
+)
+def test_concat_null_X(
+    *,
+    axis: Literal[0, 1],
+    tmp_path: Path,
+    file_format: Literal["zarr", "h5ad"],
+    join_type: Join_T,
+    all_none: bool,
+):
+    kw: dict[str, Any] = dict(
+        obs_dtypes=[pd.CategoricalDtype(ordered=False)],
+        var_dtypes=[pd.CategoricalDtype(ordered=False)],
+        sparse_fmt="csr" if axis == 0 else "csc",
+        **GEN_ADATA_OOC_CONCAT_ARGS,
+    )
+    adatas = [gen_adata((n, n), **kw) for n in (5, 7)]
+    for a in adatas if all_none else adatas[:1]:
+        del a.X
+    assert_eq_concat_on_disk(
+        adatas,
+        tmp_path,
+        file_format,
+        axis=axis,
+        join=join_type,
+        label="batch",
+        index_unique="-",
+    )
+
+
+def test_concat_some_null_X_outer(tmp_path: Path):
+    paths = [tmp_path / "no_x.h5ad", tmp_path / "x.h5ad"]
+    AnnData(shape=(2, 1)).write_h5ad(paths[0])
+    AnnData(np.ones((2, 1))).write_h5ad(paths[1])
+    out_pth = tmp_path / "out.h5ad"
+
+    with pytest.raises(NotImplementedError, match=r"only some of the objects have"):
+        concat_on_disk(paths, out_pth, join="outer")
+    assert not out_pth.exists()
+
+
 def test_singleton(xxxm_adatas, tmp_path, file_format):
     # A single input written to a path takes the `shutil` copy shortcut,
     # so this test needs the file system.
