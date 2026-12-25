@@ -938,6 +938,8 @@ class AnnCollection(_ConcatViewMixin, _IterateViewMixin):
         obs = self.obs.copy()
         if "obs" in self._view_attrs_keys and concat_view.obs is not None:
             for key, value in concat_view.obs.to_dict(use_convert=False).items():
+                if isinstance(value, pd.Series):
+                    value = value.set_axis(obs.index)
                 obs[key] = value
 
         adata = AnnData(X=None, obs=obs, obsm=obsm, shape=self.shape)

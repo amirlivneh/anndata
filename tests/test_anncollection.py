@@ -107,3 +107,14 @@ def test_convert(adatas: tuple[AnnData, AnnData]) -> None:
     convert = dict(obs={"a_test": le.transform})
     dat.convert = convert
     np.testing.assert_array_equal(dat[:].obs["a_test"], le.transform(obs_no_convert))
+
+
+@pytest.mark.parametrize("adatas", [np.array], indirect=True)
+def test_to_adata_renamed_obs(adatas: tuple[AnnData, AnnData]) -> None:
+    adata = adatas[0]
+    dat = AnnCollection([adata], join_obs=None, index_unique="_")
+
+    obs = dat.to_adata().obs
+
+    assert list(obs.index) == [f"{name}_0" for name in adata.obs_names]
+    np.testing.assert_array_equal(obs["a_test"], adata.obs["a_test"])
