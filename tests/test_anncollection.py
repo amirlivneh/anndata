@@ -48,7 +48,8 @@ def test_full_selection(adatas: tuple[AnnData, AnnData]) -> None:
 
     # sorted and unsorted selection from 2 adatas
     rand_idxs = np.random.choice(dat.shape[0], 4, replace=False)
-    for select in (slice(2, 5), [4, 2, 3], rand_idxs):
+    mask = np.array([True, False, True, False, True])
+    for select in (slice(2, 5), [4, 2, 3], rand_idxs, mask, [-1, 0]):
         dat_view = dat[select, :2]
         adt_view = adt_concat[select, :2]
         np.testing.assert_allclose(_dense(dat_view.X), _dense(adt_view.X))

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pandas as pd
 from h5py import Dataset
+from pandas.api.types import is_bool_dtype
 
 from testing.anndata._doctest import doctest_filterwarnings
 
@@ -92,6 +93,10 @@ class _ConcatViewMixin:
             oidx = np.arange(start, stop, step)
         else:
             oidx = np.array([oidx]) if isinstance(oidx, int) else oidx
+
+        if is_bool_dtype(oidx):
+            oidx = np.flatnonzero(oidx)
+        oidx = np.where(oidx < 0, oidx + self.limits[-1], oidx)
         u_oidx = oidx
 
         if len(self.adatas) == 1:
