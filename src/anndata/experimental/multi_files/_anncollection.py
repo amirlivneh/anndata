@@ -563,11 +563,12 @@ class AnnCollectionView(_ConcatViewMixin, _IterateViewMixin):
         if ignore_layers or self.layers is None:
             layers = None
         else:
-            layers = self.layers.to_dict(use_convert=False)
+            keys = [key for key in self.attrs_keys["layers"] if key is not None]
+            layers = self.layers.to_dict(keys, use_convert=False)
         obsm = None if self.obsm is None else self.obsm.to_dict(use_convert=False)
         obs = (
             None
-            if self.obs is None
+            if self.obs is None or not self.obs.keys()
             else pd.DataFrame(self.obs.to_dict(use_convert=False))
         )
 

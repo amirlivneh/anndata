@@ -55,6 +55,7 @@ def test_full_selection(adatas: tuple[AnnData, AnnData]) -> None:
         assert isinstance(o_test := adt_view.obsm["o_test"], np.ndarray)
         np.testing.assert_allclose(dat_view.obsm["o_test"], o_test)
         np.testing.assert_array_equal(dat_view.obs["a_test"], adt_view.obs["a_test"])
+        np.testing.assert_allclose(_dense(dat_view.to_adata().X), _dense(adt_view.X))
 
     # test duplicate selection
     idxs = [1, 2, 4, 4]
@@ -94,6 +95,7 @@ def test_iterate_axis_drop_last(
         list(range(i, i + batch_size)) for i in range(0, n - batch_size + 1, batch_size)
     ]
     assert all(batch.shape[axis] == batch_size for batch, _ in batches)
+    assert all(batch.to_adata().shape == batch.shape for batch, _ in batches)
 
 
 @pytest.mark.parametrize("adatas", [np.array], indirect=True)
