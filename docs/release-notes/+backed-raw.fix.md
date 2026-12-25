@@ -1,0 +1,1 @@
+Fix {meth}`~anndata.AnnData.write_h5ad` failing and deleting {attr}`~anndata.AnnData.raw` from the file when saving a backed object in place, and keeping {attr}`~anndata.AnnData.raw` in the file after it is removed from the object {user}`amirlivneh`

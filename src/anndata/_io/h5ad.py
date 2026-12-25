@@ -108,10 +108,13 @@ def write_h5ad(  # noqa: PLR0912
             _check_has_no_slash_key(k, elem, compat=compat)
 
             if k == "raw":
-                if adata.raw is not None:
+                if adata.raw is None:
+                    f.pop("raw", None)
+                else:
                     _write_raw(
                         f,
                         adata.raw,
+                        is_backed=adata.isbacked and adata.filename == filepath,
                         as_dense=as_dense,
                         dataset_kwargs=dataset_kwargs,
                         compat=compat,
@@ -163,6 +166,7 @@ def _write_raw(
     f: h5py.Group,
     raw: Raw,
     *,
+    is_backed: bool,
     as_dense: Container[str],
     dataset_kwargs: Mapping[str, Any],
     compat: WriteFeatures,
@@ -172,12 +176,14 @@ def _write_raw(
     ):
         g = f.require_group("raw")
         write_sparse_as_dense(g, "X", raw.X, dataset_kwargs=dataset_kwargs)
-        write_elem(g, "var", raw.var, dataset_kwargs=dataset_kwargs, compat=compat)
-        write_elem(
-            g, "varm", dict(raw.varm), dataset_kwargs=dataset_kwargs, compat=compat
-        )
+    elif is_backed and "raw/X" in f:
+        # If adata.isbacked, raw/X should already be up to date
+        g = f.require_group("raw")
     else:
         write_elem(f, "raw", raw, dataset_kwargs=dataset_kwargs, compat=compat)
+        return
+    write_elem(g, "var", raw.var, dataset_kwargs=dataset_kwargs, compat=compat)
+    write_elem(g, "varm", dict(raw.varm), dataset_kwargs=dataset_kwargs, compat=compat)
 
 
 @report_write_key_on_error

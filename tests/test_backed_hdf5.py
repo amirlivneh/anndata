@@ -207,7 +207,6 @@ def test_backing_copy(adata, tmp_path: Path, backing_h5ad: Path):
     assert copy.isbacked
 
 
-# TODO: Also test updating the backing file inplace
 def test_backed_raw(tmp_path: Path):
     backed_pth = tmp_path / "backed.h5ad"
     final_pth = tmp_path / "final.h5ad"
@@ -215,12 +214,18 @@ def test_backed_raw(tmp_path: Path):
     mem_adata.raw = mem_adata
     mem_adata.write(backed_pth)
 
-    backed_adata = ad.read_h5ad(backed_pth, backed="r")
+    backed_adata = ad.read_h5ad(backed_pth, backed="r+")
     assert_equal(backed_adata, mem_adata)
+    backed_adata.write_h5ad()
+    assert_equal(ad.read_h5ad(backed_pth), mem_adata)
     backed_adata.write_h5ad(final_pth)
 
     final_adata = ad.read_h5ad(final_pth)
     assert_equal(final_adata, mem_adata)
+
+    del backed_adata.raw
+    backed_adata.write_h5ad()
+    assert ad.read_h5ad(final_pth).raw is None
 
 
 @pytest.mark.parametrize(
