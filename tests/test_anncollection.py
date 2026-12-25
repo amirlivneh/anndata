@@ -64,6 +64,19 @@ def test_full_selection(adatas: tuple[AnnData, AnnData]) -> None:
     )
 
 
+@pytest.mark.parametrize("adatas", [np.array], indirect=True)
+@pytest.mark.parametrize("n_adatas", [1, 2])
+@pytest.mark.parametrize("select", [np.s_[:2, [1]], np.s_[1, 0]])
+def test_subset_of_subset(
+    adatas: tuple[AnnData, AnnData], n_adatas: int, select: tuple
+) -> None:
+    dat_view = AnnCollection(adatas[:n_adatas], index_unique="_")[:, 1:][select]
+    adt_view = ad.concat(adatas[:n_adatas], index_unique="_")[:, 1:][select]
+
+    np.testing.assert_array_equal(dat_view.var_names, adt_view.var_names)
+    np.testing.assert_array_equal(dat_view.X, adt_view.X)
+
+
 @pytest.mark.parametrize("adatas", [np.array, csr_matrix], indirect=True)
 def test_creation(adatas: tuple[AnnData, AnnData]) -> None:
     adatas_inner = [adatas[0], adatas[1][:, :2].copy()]

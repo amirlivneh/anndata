@@ -91,8 +91,14 @@ class _ConcatViewMixin:
             start, stop, step = oidx.indices(self.limits[-1])
             oidx = np.arange(start, stop, step)
         else:
-            oidx = np.array([oidx]) if isinstance(oidx, int) else oidx
+            oidx = np.array([oidx]) if isinstance(oidx, int | np.integer) else oidx
         u_oidx = oidx
+
+        old_vidx = getattr(self, "vidx", None)
+        if old_vidx is not None:
+            vidx = _resolve_idx(old_vidx, vidx, self.adatas[0].n_vars)
+        if isinstance(vidx, int | np.integer):
+            vidx = np.array([vidx])
 
         if len(self.adatas) == 1:
             return [u_oidx], oidx, vidx, reverse
@@ -116,12 +122,6 @@ class _ConcatViewMixin:
         for lower, upper in iter_limits:
             mask = (u_oidx >= lower) & (u_oidx < upper)
             adatas_oidx.append(u_oidx[mask] - lower if mask.any() else None)
-
-        old_vidx = getattr(self, "vidx", None)
-        if old_vidx is not None:
-            vidx = _resolve_idx(old_vidx, vidx, self.adatas[0].n_vars)
-        if isinstance(vidx, int):
-            vidx = np.array([vidx])
 
         return adatas_oidx, oidx, vidx, reverse
 
